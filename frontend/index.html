@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Landing Zone Finder - PROTOTYPE</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+body{margin:0;font:14px system-ui,sans-serif;display:flex;flex-direction:column;height:100vh}
+#banner{background:#b00020;color:#fff;padding:6px 12px;font-weight:600;text-align:center}
+#main{flex:1;display:flex;min-height:0}
+#map{flex:1}
+#side{width:380px;overflow:auto;padding:10px;border-left:1px solid #ccc;background:#fafafa}
+.card{background:#fff;border:1px solid #ddd;border-radius:8px;padding:8px;margin:8px 0}
+.UNVERIFIED{border-left:5px solid #e69f00}.CANDIDATE{border-left:5px solid #2a9d3f}
+.bar{height:6px;background:#2a9d3f;border-radius:3px}.row{display:flex;gap:6px;align-items:center;margin:3px 0}
+label{font-size:12px}button{padding:8px 12px;font-weight:600;cursor:pointer}
+.sim{background:#fff3cd;padding:4px 8px;border-radius:4px;font-size:12px}
+@keyframes p{70%{box-shadow:0 0 0 24px rgba(220,0,0,0)}100%{box-shadow:0 0 0 0 rgba(220,0,0,0)}}
+.pulse{width:18px;height:18px;border-radius:50%;background:#e00;border:2px solid #fff;box-shadow:0 0 0 0 rgba(220,0,0,.7);animation:p 1.3s infinite}
+.num{background:#111;color:#fff;border:2px solid #ffd400;border-radius:50%;width:22px;height:22px;text-align:center;line-height:18px;font-weight:700;font-size:13px}
+.num.n1{background:#ffd400;color:#111}
+.card.pick{cursor:pointer}
+@media(max-width:800px){#main{flex-direction:column}#side{width:auto;height:50%}}
+</style></head><body>
+<div id="banner">PROTOTYPE - SIMULATED DATA - NOT FOR OPERATIONAL USE. A human makes every final landing decision.</div>
+<div id="main"><div id="map"></div><div id="side">
+<div class="sim" id="meta">loading...</div>
+<div class="card">
+ <div class="row"><label>Terrain</label><select id="scn" style="flex:1"></select></div>
+ <div class="row"><label><input type="checkbox" id="photo"> show aerial photo instead of AI classification</label></div>
+ <div class="sim" id="note" style="display:none"></div>
+ <div class="row" style="font-size:11px">AI colors: <span style="background:#6ebe5a;padding:0 4px">grass</span><span style="background:#969ba0;padding:0 4px">pavement</span><span style="background:#3c6ec8;color:#fff;padding:0 4px">water</span><span style="background:#1e5a28;color:#fff;padding:0 4px">trees</span><span style="background:#c8785a;padding:0 4px">building</span></div>
+ <div class="row"><label>Altitude (m)</label><input id="alt" type="number" value="150" min="1" max="3000" style="width:70px">
+ <label>Glide ratio</label><input id="gr" type="number" value="4" min="1" max="30" style="width:50px"></div>
+ <div class="row"><label><input type="checkbox" id="nowind"> wind data missing</label>
+ <label><input type="checkbox" id="noimg"> imagery date unknown</label></div>
+ <div class="row"><input id="q" maxlength="300" placeholder="Ask about these sites (optional)" style="flex:1"></div>
+ <button id="go" style="background:#b00020;color:#fff;width:100%">SIMULATE EMERGENCY (random spot)</button>
+ <div style="font-size:12px;margin-top:4px">Or click anywhere on the map to place the emergency yourself.</div>
+ <div class="sim" id="where" style="display:none;margin-top:4px"></div>
+</div>
+<div id="out"></div></div></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const map=L.map('map'); let layers=[],S=null,emerg=[];
+function clearEmergency(){emerg.forEach(l=>map.removeLayer(l));emerg=[]}
+function el(tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
+async function load(){
+  const kind=$('scn').value||'suburb';
+  const p=new URLSearchParams({kind,wind_missing:$('nowind').checked,imagery_unknown:$('noimg').checked});
+  S=await (await fetch('/api/scene?'+p)).json();
+  const sel=$('scn');if(sel.options.length!=S.scenarios.length){sel.replaceChildren();S.scenarios.forEach(o=>{const e=el('option',o.label);e.value=o.id;sel.append(e)});sel.value=S.kind}
+  const nt=$('note');nt.style.display=S.note?'block':'none';nt.textContent=S.note||'';
+  clearEmergency();$('where').style.display='none';$('out').replaceChildren();layers.forEach(l=>map.removeLayer(l));layers=[];
+  const b=S.bbox,bounds=[[b.south,b.west],[b.north,b.east]];
+  layers.push(L.imageOverlay('/api/tile.png?kind='+encodeURIComponent(S.kind)+'&view='+($('photo').checked?'photo':'class')+'&t='+Date.now(),bounds,{opacity:.75}).addTo(map));
+  map.fitBounds(bounds);
+  S.candidates.forEach(c=>{const col=c.status==='CANDIDATE'?'#2a9d3f':'#e69f00';
+    layers.push(L.circle([c.lat,c.lon],{radius:c.clear_radius_m>40?20:c.clear_radius_m,color:col,fillOpacity:.4,bubblingMouseEvents:false})
+      .bindTooltip(`${c.id} score ${c.score} (${c.status})`).addTo(map))});
+  $('meta').textContent=`${S.meta.source} | imagery date: ${S.meta.imagery_date||'UNKNOWN'} | wind: ${S.wind?S.wind.speed_kt+' kt from '+S.wind.from_deg+' (simulated) @ '+S.wind.observed_at.slice(11,19)+'Z':'MISSING (safe default applied)'} | scanned ${S.generated_at.slice(11,19)}Z`;
+}
+$('scn').onchange=load;$('photo').onchange=load;$('nowind').onchange=load;$('noimg').onchange=load;
+function randomSpot(){const b=S.bbox,my=(b.north-b.south)*.08,mx=(b.east-b.west)*.08;
+  return [b.south+my+Math.random()*(b.north-b.south-2*my),b.west+mx+Math.random()*(b.east-b.west-2*mx)]}
+$('go').onclick=()=>runEmergency(randomSpot(),'random');
+map.on('click',e=>{const b=S&&S.bbox;if(!b)return;const p=[e.latlng.lat,e.latlng.lng];
+  if(p[0]<b.south||p[0]>b.north||p[1]<b.west||p[1]>b.east)return;runEmergency(p,'placed by you')});
+async function runEmergency(p,how){
+  clearEmergency();
+  const em=L.marker(p,{zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="pulse"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).bindTooltip('EMERGENCY (simulated)',{permanent:true,direction:'top',offset:[0,-10]}).addTo(map);
+  emerg.push(em);
+  const w=$('where');w.style.display='block';w.textContent=`Emergency ${how}: ${p[0].toFixed(5)}, ${p[1].toFixed(5)} (simulated)`;
+  const r=await fetch('/api/emergency',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    kind:S.kind,lat:p[0],lon:p[1],alt_m:+$('alt').value,glide_ratio:+$('gr').value,question:$('q').value,
+    wind_missing:$('nowind').checked,imagery_unknown:$('noimg').checked})});
+  const out=$('out');out.replaceChildren();
+  if(!r.ok){out.append(el('div','Error: '+(await r.text()),'card'));clearEmergency();return}
+  const d=await r.json();
+  const alt=+$('alt').value;
+  em.setTooltipContent(`EMERGENCY (simulated): ${alt} m altitude, glide range ${d.glide_range_m} m`);
+  emerg.push(L.circle(p,{radius:d.glide_range_m,color:'#e00',weight:2,dashArray:'8 6',fill:false,interactive:false}).addTo(map));
+  d.options.forEach(o=>{
+    emerg.push(L.polyline([p,[o.lat,o.lon]],{color:o.rank==1?'#ffd400':'#fff',weight:o.rank==1?4:2,dashArray:o.rank==1?null:'4 6'}).bindTooltip(`${o.distance_m} m to ${o.id}`,{sticky:true}).addTo(map));
+    emerg.push(L.marker([o.lat,o.lon],{icon:L.divIcon({className:'',html:`<div class="num n${o.rank}">${o.rank}</div>`,iconSize:[22,22],iconAnchor:[11,11]})}).bindTooltip(`#${o.rank} ${o.id} (${o.status}) - ${o.distance_m} m`).addTo(map))});
+  const bc=el('div',null,'card');bc.append(el('b','Briefing ('+d.brief.source+')'));
+  bc.append(el('pre',d.brief.text));pre=bc.querySelector('pre');pre.style.whiteSpace='pre-wrap';
+  if(d.brief.fallback_reason)bc.append(el('div','Fallback reason: '+d.brief.fallback_reason,'sim'));
+  if(d.brief.question_flagged)bc.append(el('div','Question flagged as possible prompt injection; ignored as instructions.','sim'));
+  out.append(bc);
+  d.options.forEach(o=>{const c=el('div',null,'card pick '+o.status);c.onclick=e=>{if(e.target.tagName!=='BUTTON')map.flyTo([o.lat,o.lon],Math.max(map.getZoom(),18))};
+    c.append(el('b',`#${o.rank} ${o.id} - ${o.status} - score ${o.score}`));
+    c.append(el('div',`${o.distance_m} m away | clear radius ${o.clear_radius_m} m | slope ${o.mean_slope_deg} deg | seg conf ${o.seg_confidence}`));
+    if(o.flags.length)c.append(el('div','FLAGS: '+o.flags.join('; '),'sim'));
+    for(const [k,v] of Object.entries(o.score_parts)){const r=el('div',null,'row');r.append(el('span',k));const b=el('div',null,'bar');b.style.width=(v*100)+'px';r.append(b);c.append(r)}
+    const btn=el('button','CONFIRM (human decision)');btn.onclick=()=>{btn.textContent='Confirmed by operator: '+o.id+' (logged, simulated)';btn.disabled=true};
+    c.append(btn);out.append(c)});
+  if(!d.options.length)out.append(el('div','No reachable candidates from this spot. Human decision required (try more altitude or a better glide ratio).','card'));
+  out.append(el('div',`${d.n_unreachable} candidate(s) outside glide range (${d.glide_range_m} m, 0.7 safety factor).`,'sim'));
+}
+load();
+</script></body></html>
