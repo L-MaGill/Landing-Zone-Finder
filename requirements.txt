@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+numpy
+scipy
+pillow
+httpx
+google-genai
+pytest
+scikit-learn
+joblib
+opencv-python-headless
