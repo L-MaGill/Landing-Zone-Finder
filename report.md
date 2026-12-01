@@ -1,25 +1,25 @@
 # Accuracy report (held-out tiles)
 
-- Labeled points: 404 from 4 tiles; test: 106 points from 1 held-out tiles
-- Overall pixel-class accuracy: **0.745**
-- **Landable surface (grass/pavement) precision: 0.625, recall: 0.556**
+- Labeled points: 2538 from 15 tiles; test: 694 points from 4 held-out tiles
+- Overall pixel-class accuracy: **0.807**
+- **Landable surface (grass/pavement) precision: 0.805, recall: 0.752**
   - precision = of pixels we call landable, how many truly are (the safety-critical number)
 
 | class | precision | recall | support |
 |---|---|---|---|
-| grass | 1.000 | 0.364 | 11 |
-| pavement | 0.550 | 0.688 | 16 |
-| water | 1.000 | 0.071 | 14 |
-| trees | 0.787 | 0.969 | 65 |
-| building | 0.000 | 0.000 | 0 |
+| grass | 0.646 | 0.840 | 50 |
+| pavement | 0.841 | 0.712 | 208 |
+| water | 0.922 | 0.994 | 155 |
+| trees | 0.921 | 0.838 | 154 |
+| building | 0.596 | 0.685 | 127 |
 
 Confusion matrix (rows=true, cols=pred): ['grass', 'pavement', 'water', 'trees', 'building']
 ```
-[[ 4  0  0  7  0]
- [ 0 11  0  5  0]
- [ 0  7  1  5  1]
- [ 0  2  0 63  0]
- [ 0  0  0  0  0]]
+[[ 42   1   0   7   0]
+ [  3 148   0   0  57]
+ [  0   0 154   1   0]
+ [ 20   3   0 129   2]
+ [  0  24  13   3  87]]
 ```
 
 Caveat: point labels are sampled, hand-made by the team; small test set -> wide uncertainty (+/- several %).
