@@ -145,6 +145,39 @@ class Emergency(BaseModel):
     wind_missing: bool = False
     imagery_unknown: bool = False
 
+def _vision_filter(r, img, nw, se):
+    """Gemini looks at ranked sites in batches. Veto anything not grass/pavement/rooftop. Any error = veto."""
+    import math
+    import cv2
+    from concurrent.futures import ThreadPoolExecutor
+    from vision_check import classify_site
+    bgr = cv2.cvtColor(np.ascontiguousarray(img).astype(np.uint8), cv2.COLOR_RGB2BGR)
+    h, w = bgr.shape[:2]
+    m_per_px = abs(se[1] - nw[1]) * 111320 * math.cos(math.radians(nw[0])) / w
+
+    def one(o):
+        x = (o["lon"] - nw[1]) / (se[1] - nw[1]) * w
+        y = (nw[0] - o["lat"]) / (nw[0] - se[0]) * h
+        return classify_site(bgr, {"x": x, "y": y, "clear_radius_px": o["clear_radius_m"] / m_per_px})
+
+    keep, vetoed = [], []
+    opts = r["options"]
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        for i in range(0, len(opts), 4):
+            batch = opts[i:i + 4]
+            for o, (label, err) in zip(batch, ex.map(one, batch)):
+                if err or label not in ("grass", "pavement", "rooftop"):
+                    vetoed.append({"id": o["id"], "label": label, "error": err})
+                else:
+                    o["flags"].append("vision check agrees: " + label)
+                    keep.append(o)
+            if len(keep) >= 3:
+                break
+    print("VISION RESULT:", vetoed, flush=True)
+    keep = keep[:3]
+    for i, o in enumerate(keep, 1):
+        o["rank"] = i
+    return {**r, "options": keep}, vetoed
 
 @app.post("/api/emergency")
 def emergency(e: Emergency):
@@ -154,9 +187,13 @@ def emergency(e: Emergency):
     nw, se = cell_to_latlon(0, 0, SIZE, c), cell_to_latlon(SIZE, SIZE, SIZE, c)
     if not (se[0] <= e.lat <= nw[0] and nw[1] <= e.lon <= se[1]):
         raise HTTPException(422, "position outside scanned area")
-    r = reachable(cands, e.lat, e.lon, e.alt_m, e.glide_ratio)
+    use_vision = e.kind.startswith("real:") and os.getenv("LZF_VISION") == "1"
+    r = reachable(cands, e.lat, e.lon, e.alt_m, e.glide_ratio, top_n=20 if use_vision else 3)
+    vetoed = []
+    if use_vision:
+        r, vetoed = _vision_filter(r, s["img"], nw, se)
     facts = {**r, "data_note": f"{meta['source']}; imagery_date={meta['imagery_date']}; wind={'missing' if e.wind_missing else 'simulated'}"}
-    return {**r, "brief": briefing.brief(facts, e.question), "requires_human_confirmation": True}
+    return {**r, "vision_vetoed": vetoed, "brief": briefing.brief(facts, e.question), "requires_human_confirmation": True}
 
 
 app.include_router(label_router)
