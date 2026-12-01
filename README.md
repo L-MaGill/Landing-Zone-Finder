@@ -123,7 +123,7 @@ Open http://127.0.0.1:8000. The labeling page is at `/label`.
 | `GOOGLE_CLOUD_PROJECT` | Turns on Gemini (briefing and vision check). Without it, a template briefing is used and vision-checked sites are vetoed. |
 | `GEMINI_MODEL`, `GOOGLE_CLOUD_LOCATION` | Override the model and region |
 
-Map tiles and labels are not stored in this repository (`data/` is gitignored). Tiles are built with `backend/fetch_tiles.py`.
+Map tiles are in `tiles.zip`. Unzip it into `data/tiles` before running (you should end up with 30 `.npy` files). Labels are not stored in the repository. New tiles can be built with `backend/fetch_tiles.py`.
 
 **Tests** (from the project folder): `python3 -m pytest tests -q`
 
