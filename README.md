@@ -6,7 +6,7 @@ Team: Lilly MaGill, Jaci Blair, Kyra Owens, Jay Martin
 
 ## What it does
 
-When an aircraft has an emergency, Landing Zone Finder looks at aerial imagery of a Florida area, finds candidate landing sites, ranks them, and explains the ranking in plain language. **A person always confirms the final choice.**
+When an aircraft has an emergency, a scout drone can be sent ahead to film the ground near it. Landing Zone Finder analyzes that footage (or aerial imagery of a Florida area), finds candidate landing sites, ranks them, and explains the ranking in plain language. A person always confirms the final choice.
 
 It is built to say no. When it is unsure, it gives no recommendation instead of a guess.
 
@@ -59,12 +59,12 @@ No water points were called landable. The remaining risky mistakes were 20 tree 
 
 | Clip | Result |
 |---|---|
-| Green Lake | Every frame refused. Sites proposed on open water were vetoed as **water**. |
+| Green Lake | Every frame refused. Sites proposed on open water were vetoed as **water** (about 9 frames), one as crops. |
+| Wetland | Every frame refused (10 of 10). No clear landing circle was found in the marsh vegetation and standing water, so no site was proposed. |
 | Farmland | Every frame refused (**crops**) |
 | Busy highway interchange | Every frame refused (**road traffic**) |
-| City and field | 6 of 13 frames kept a candidate on open grass; 7 refused (trees) |
-
-The highway clip first slipped through as "pavement". We added a road-traffic veto and reran every clip to confirm nothing else changed.
+| City | 6 of 13 frames kept a candidate on open ground; 7 refused (trees) |
+| Team drone footage (low altitude, grass) | 13 of 26 frames kept a candidate; 1 vetoed (road traffic); the rest refused (blurry or no clear circle) |
 
 ### Vision check in the live app
 
@@ -114,7 +114,7 @@ py -m uvicorn app:app
 
 macOS/Linux: use `export NAME=value` for each setting and `python3 -m uvicorn app:app`.
 
-Open http://127.0.0.1:8000. The labeling page is at `/label`.
+Open http://127.0.0.1:8000. The labeling page is at /label (local use only; it writes files).
 
 | Setting | What it does |
 |---|---|
