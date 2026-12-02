@@ -1,0 +1,8 @@
+.git
+.venv
+venv
+Include
+Lib
+Scripts
+pyvenv.cfg
+.pytest_cache
