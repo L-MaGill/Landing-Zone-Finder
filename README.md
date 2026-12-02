@@ -4,6 +4,8 @@
 
 Team: Lilly MaGill, Jaci Blair, Kyra Owens, Jay Martin
 
+Live Demo: https://landing-zone-finder-676195897780.us-central1.run.app/
+
 ## What it does
 
 When an aircraft has an emergency, a scout drone can be sent ahead to film the ground near it. Landing Zone Finder analyzes that footage (or aerial imagery of a Florida area), finds candidate landing sites, ranks them, and explains the ranking in plain language. A person always confirms the final choice.
